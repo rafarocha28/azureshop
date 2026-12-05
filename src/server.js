@@ -7,7 +7,20 @@ async function main() {
   const server = createApp(repository).listen(config.port, '0.0.0.0', () => {
     console.log(`Imersão Arquiteto Azure disponível na porta ${config.port} (${repository.provider}).`);
   });
-  async function shutdown() { server.close(async () => { await repository.close(); process.exit(0); }); }
+  let shuttingDown = false;
+  function shutdown() {
+    if (shuttingDown) return;
+    shuttingDown = true;
+    const forceExit = setTimeout(async () => {
+      try { await repository.close(); } finally { process.exit(1); }
+    }, 10000);
+    forceExit.unref();
+    server.close(async () => {
+      clearTimeout(forceExit);
+      try { await repository.close(); } finally { process.exit(0); }
+    });
+    server.closeIdleConnections?.();
+  }
   process.on('SIGTERM', shutdown);
   process.on('SIGINT', shutdown);
 }

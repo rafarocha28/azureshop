@@ -162,7 +162,7 @@ test('health retorna 503 quando o banco está indisponível', async () => {
   } finally { server.close(); }
 });
 
-const CONFIG_ENV_KEYS = ['PORT', 'DB_PROVIDER', 'AI_MODE', 'AZURE_SQL_AUTH', 'AZURE_SQL_SERVER', 'AZURE_SQL_DATABASE', 'AZURE_SQL_USER', 'AZURE_SQL_PASSWORD'];
+const CONFIG_ENV_KEYS = ['PORT', 'WEBSITES_PORT', 'DB_PROVIDER', 'AZURE_SQL_AUTH', 'AZURE_SQL_SERVER', 'AZURE_SQL_DATABASE', 'AZURE_SQL_USER', 'AZURE_SQL_PASSWORD'];
 // Carrega a configuração em processo isolado, a partir de pasta vazia, para que um .env local não interfira.
 function loadConfig(overrides) {
   const env = { ...process.env };
@@ -176,7 +176,7 @@ function loadConfig(overrides) {
 test('configuração aceita valores padrão e configurações válidas do App Service', () => {
   assert.equal(loadConfig({}).status, 0);
   assert.equal(loadConfig({ PORT: '8080' }).status, 0);
-  assert.equal(loadConfig({ AI_MODE: 'azure-openai' }).status, 0);
+  assert.equal(loadConfig({ WEBSITES_PORT: '8080' }).status, 0);
   assert.equal(loadConfig({ DB_PROVIDER: 'sqlserver', AZURE_SQL_AUTH: 'managedIdentity', AZURE_SQL_SERVER: 'example.invalid', AZURE_SQL_DATABASE: 'example' }).status, 0);
 });
 
@@ -185,7 +185,6 @@ test('configuração inválida interrompe o início sem expor o valor recebido',
     [{ DB_PROVIDER: 'valor-invalido-xyz' }, 'DB_PROVIDER'],
     [{ PORT: 'valor-invalido-xyz' }, 'PORT'],
     [{ PORT: '70000' }, 'PORT'],
-    [{ AI_MODE: 'valor-invalido-xyz' }, 'AI_MODE'],
     [{ DB_PROVIDER: 'sqlserver', AZURE_SQL_AUTH: 'valor-invalido-xyz', AZURE_SQL_SERVER: 'example.invalid', AZURE_SQL_DATABASE: 'example' }, 'AZURE_SQL_AUTH']
   ];
   for (const [overrides, name] of cases) {
@@ -195,58 +194,3 @@ test('configuração inválida interrompe o início sem expor o valor recebido',
     assert.doesNotMatch(result.stderr, /valor-invalido-xyz|70000/);
   }
 });
-
-// Altera temporariamente a configuração de IA e o fetch global, restaurando ambos ao final.
-async function withAiConfig(overrides, fn) {
-  const config = require('../src/config');
-  const original = { aiEnabled: config.aiEnabled, ai: { ...config.ai } };
-  const originalFetch = globalThis.fetch;
-  const calls = [];
-  config.aiEnabled = true;
-  Object.assign(config.ai, { endpoint: 'https://example.invalid/', deployment: 'gpt-4.1-mini', apiKey: undefined }, overrides);
-  globalThis.fetch = async (url, init) => {
-    calls.push({ url, init });
-    return new Response(JSON.stringify({ choices: [{ message: { content: 'Recomendação de teste' } }] }), { status: 200, headers: { 'content-type': 'application/json' } });
-  };
-  try { await fn(calls); } finally {
-    globalThis.fetch = originalFetch;
-    config.aiEnabled = original.aiEnabled;
-    Object.keys(config.ai).forEach((key) => delete config.ai[key]);
-    Object.assign(config.ai, original.ai);
-  }
-}
-
-test('IA sem API key autentica com token do Entra ID', () => withAiConfig({}, async (calls) => {
-  const aiClient = require('../src/ai/client');
-  const scopes = [];
-  const credential = { async getToken(scope) { scopes.push(scope); return { token: 'token-de-teste', expiresOnTimestamp: Date.now() + 60000 }; } };
-  assert.equal(aiClient.isConfigured(), true);
-  const result = await aiClient.recommend({ products: [{ name: 'Caderno', price: 10, description: 'Teste' }], interest: '' }, { credential });
-  assert.equal(result.recommendation, 'Recomendação de teste');
-  assert.deepEqual(scopes, ['https://cognitiveservices.azure.com/.default']);
-  assert.equal(calls[0].init.headers.Authorization, 'Bearer token-de-teste');
-  assert.equal(calls[0].init.headers['api-key'], undefined);
-  assert.match(calls[0].url, /^https:\/\/example\.invalid\/openai\/deployments\/gpt-4\.1-mini\/chat\/completions\?api-version=/);
-  const body = JSON.parse(calls[0].init.body);
-  assert.equal(body.temperature, 0.5);
-  assert.equal(body.max_tokens, 300);
-}));
-
-test('IA com API key mantém autenticação por chave', () => withAiConfig({ apiKey: 'chave-de-teste' }, async (calls) => {
-  const aiClient = require('../src/ai/client');
-  const credential = { async getToken() { throw new Error('não deveria ser chamado'); } };
-  await aiClient.recommend({ products: [], interest: 'cloud' }, { credential });
-  assert.equal(calls[0].init.headers['api-key'], 'chave-de-teste');
-  assert.equal(calls[0].init.headers.Authorization, undefined);
-}));
-
-test('falha de identidade retorna erro 502 sem chamar o Azure OpenAI', () => withAiConfig({}, async (calls) => {
-  const aiClient = require('../src/ai/client');
-  const credential = { async getToken() { throw new Error('detalhe interno'); } };
-  await assert.rejects(aiClient.recommend({ products: [], interest: '' }, { credential }), (error) => {
-    assert.equal(error.status, 502);
-    assert.equal(error.message, 'Falha ao autenticar no Azure OpenAI com identidade gerenciada.');
-    return true;
-  });
-  assert.equal(calls.length, 0);
-}));

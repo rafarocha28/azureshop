@@ -7,7 +7,8 @@ if (!['sqlite', 'sqlserver'].includes(dbProvider)) {
   throw new Error('Configuração inválida: DB_PROVIDER deve ser "sqlite" ou "sqlserver".');
 }
 
-const port = process.env.PORT ? Number(process.env.PORT) : 3000;
+const rawPort = process.env.PORT || process.env.WEBSITES_PORT;
+const port = rawPort ? Number(rawPort) : 3000;
 if (!Number.isInteger(port) || port < 1 || port > 65535) {
   throw new Error('Configuração inválida: PORT deve ser um número inteiro entre 1 e 65535.');
 }
@@ -32,11 +33,6 @@ if (dbProvider === 'sqlserver') {
   }
 }
 
-const aiMode = process.env.AI_MODE || 'azure-openai';
-if (aiMode !== 'azure-openai') {
-  throw new Error('Configuração inválida: AI_MODE deve ser "azure-openai".');
-}
-
 module.exports = {
   port,
   environment: process.env.APP_ENV || 'development',
@@ -45,7 +41,6 @@ module.exports = {
   sql,
   aiEnabled: process.env.AI_ENABLED === 'true',
   ai: {
-    mode: aiMode,
     endpoint: process.env.AZURE_OPENAI_ENDPOINT,
     apiKey: process.env.AZURE_OPENAI_API_KEY,
     deployment: process.env.AZURE_OPENAI_DEPLOYMENT,
