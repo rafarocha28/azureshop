@@ -12,15 +12,19 @@ variable "public_network_access" {
 }
 variable "deployment_name" {
   type    = string
-  default = "gpt-4o-mini"
+  default = "gpt-4.1-mini"
 }
 variable "model_name" {
   type    = string
-  default = "gpt-4o-mini"
+  default = "gpt-4.1-mini"
 }
 variable "model_version" {
   type    = string
-  default = "2024-07-18"
+  default = "2025-04-14"
+}
+variable "deployment_sku_name" {
+  type    = string
+  default = "GlobalStandard"
 }
 variable "deployment_capacity" {
   type    = number
@@ -49,7 +53,7 @@ resource "azurerm_cognitive_deployment" "this" {
   }
 
   sku {
-    name     = "Standard"
+    name     = var.deployment_sku_name
     capacity = var.deployment_capacity
   }
 }

@@ -7,7 +7,7 @@ if (!['sqlite', 'sqlserver'].includes(dbProvider)) {
   throw new Error('Configuração inválida: DB_PROVIDER deve ser "sqlite" ou "sqlserver".');
 }
 
-const rawPort = process.env.PORT || process.env.WEBSITES_PORT;
+const rawPort = process.env.WEBSITES_PORT || process.env.PORT;
 const port = rawPort ? Number(rawPort) : 3000;
 if (!Number.isInteger(port) || port < 1 || port > 65535) {
   throw new Error('Configuração inválida: PORT deve ser um número inteiro entre 1 e 65535.');

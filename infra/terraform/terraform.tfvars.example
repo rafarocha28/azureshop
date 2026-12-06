@@ -3,29 +3,31 @@
 # Senhas de VM e SQL pertencem apenas ao Portal ou a uma sessao segura do Cloud Shell.
 
 resource_group_name = "rg-imersao-arquitetoazure"
-suffix              = "azureshop#"
+# 3 a 10 caracteres minusculos alfanumericos (sem hifen, espaco ou simbolos como '#').
+suffix              = "seu01"
 
 # Identificadores nao secretos coletados no Portal ao concluir o Dia 1.
 portal_vnet_name                 = "vnet-imersao"
 portal_data_nsg_name             = "nsg-snet-aplicacao"
 portal_data_subnet_name          = "snet-dados"
-portal_sql_server_name           = "[definir: servidor SQL do Dia 1 ]" # SEM o sufixo .database.windows.net
+portal_sql_server_name           = "definir-servidor-sql-sem-dominio" # SEM o sufixo .database.windows.net
 portal_sql_database_name         = "imersao"
 portal_sql_private_dns_zone_name = "privatelink.database.windows.net"
 
-# Fase 1: habilite somente apos os data sources acima serem resolvidos.
-deploy_acr = true
+# Fase 1 (Lab 9 -> mantenha ambos false; Lab 10 -> mude para true apos validar data sources).
+deploy_acr = false
 deploy_aks = false
 acr_sku    = "Basic"
 
-# Confirme SKU e quota no Portal antes de mudar estes valores.
+# Confirme SKU e quota na regiao antes de aplicar o Lab 10.
+# Se Standard_B4ms for bloqueado na sua assinatura em eastus, tente Standard_D2as_v4 ou Standard_D2s_v4.
 aks_node_count = 1
-aks_node_size  = "Standard_B4ms"  # SKUs suportados: Standard_B4ms, Standard_D2s_v5, Standard_D4s_v5
+aks_node_size  = "Standard_B4ms"
 
-# Fase 2: mantenha false ate AKS terminar. Depois colete os valores reais da
-# VNet gerenciada e do RG MC_... pelo Cloud Shell e habilite a conectividade.
+# Fase 2 (Lab 11): mantenha false e vazios ate o AKS terminar. Depois colete os
+# valores reais da VNet gerenciada e do RG MC_... pelo Cloud Shell e habilite.
 enable_aks_private_connectivity = false
-aks_node_resource_group         = "[definir: aks_node_resource_group]"
-aks_vnet_name                   = "[definir: vnet-name-aks_node_resource_group"]
-aks_vnet_address_prefixes       = ["definir: vnet-addressspace-aks_node_resource_group"]
+aks_node_resource_group         = ""
+aks_vnet_name                   = ""
+aks_vnet_address_prefixes       = []
 aks_sql_nsg_priority            = 1004

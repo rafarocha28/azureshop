@@ -17,6 +17,10 @@ provider "azurerm" {
   # subscription_id vem de ARM_SUBSCRIPTION_ID ou da variavel subscription_id.
   subscription_id = var.subscription_id != "" ? var.subscription_id : null
 
+  # Evita que o provider azurerm v4 tente registrar dezenas de Resource Providers
+  # nao utilizados durante o primeiro terraform plan em assinaturas novas.
+  resource_provider_registrations = "core"
+
   features {
     key_vault {
       # Em laboratorio, permite recuperar/limpar Cofres de forma controlada.

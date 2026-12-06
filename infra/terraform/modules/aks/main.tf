@@ -31,6 +31,11 @@ resource "azurerm_kubernetes_cluster" "this" {
     node_count = var.node_count
     vm_size    = var.node_size
     # Uma zona apenas para reduzir custo em laboratorio.
+
+    # Declara o padrao da Azure explicitamente para evitar drift cosmetico no plan da fase 2.
+    upgrade_settings {
+      max_surge = "10%"
+    }
   }
 
   identity {
